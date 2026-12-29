@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 DATA_DIR = BASE_DIR / "data"
+DEFAULT_INPUT_FILE = DATA_DIR / "pokemons.jsonl"
+DEFAULT_OVERRIDES_FILE = DATA_DIR / "reading_overrides.json"
 RUNS_DIR = Path(os.environ.get("RUNS_DIR", str(BASE_DIR / "runs")))
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -27,9 +29,7 @@ JOBS: dict[str, dict[str, Any]] = {}
 
 
 class JobCreateRequest(BaseModel):
-    input_file: str = Field(default="pokemons.jsonl", min_length=1)
-    overrides_file: str | None = Field(default="reading_overrides.json")
-    start_pokemon: str | None = Field(default=None)
+    start_pokemon: str = Field(..., min_length=1)
     max_rounds: int = Field(default=100, ge=1, le=2000)
     time_per_round: float = Field(default=5.0, ge=0.5, le=120.0)
     workers: int = Field(default=4, ge=1, le=32)
@@ -42,14 +42,6 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _resolve_data_path(filename: str) -> Path:
-    candidate = (DATA_DIR / filename).resolve()
-    data_root = DATA_DIR.resolve()
-    if candidate != data_root and data_root not in candidate.parents:
-        raise ValueError("Invalid data file path")
-    return candidate
-
-
 def _result_path(job_id: str) -> Path:
     return RUNS_DIR / f"{job_id}.json"
 
@@ -60,17 +52,14 @@ def _run_solver_job(job_id: str, req_dict: dict[str, Any]) -> None:
     job["started_at"] = _now_iso()
 
     try:
-        input_path = _resolve_data_path(req_dict["input_file"])
+        input_path = DEFAULT_INPUT_FILE
         if not input_path.exists():
-            raise FileNotFoundError(f"入力ファイルが見つかりません: {req_dict['input_file']}")
+            raise FileNotFoundError("data/pokemons.jsonl が見つかりません")
 
-        overrides_path: Path | None = None
-        if req_dict.get("overrides_file"):
-            p = _resolve_data_path(req_dict["overrides_file"])
-            if p.exists():
-                overrides_path = p
-
-        start_pokemon = (req_dict.get("start_pokemon") or "").strip() or None
+        overrides_path: Path | None = (
+            DEFAULT_OVERRIDES_FILE if DEFAULT_OVERRIDES_FILE.exists() else None
+        )
+        start_pokemon = req_dict["start_pokemon"].strip()
 
         try:
             import solve_shiritori  # type: ignore
@@ -91,7 +80,6 @@ def _run_solver_job(job_id: str, req_dict: dict[str, Any]) -> None:
                     forbid_same_species=req_dict["forbid_same_species"],
                 )
             except TypeError:
-                # 既存の solve_job が start_pokemon 引数に未対応な場合の互換フォールバック
                 result_data = solve_shiritori.solve_job(
                     input_path=input_path,
                     overrides_path=overrides_path,
@@ -103,7 +91,6 @@ def _run_solver_job(job_id: str, req_dict: dict[str, Any]) -> None:
                     forbid_same_species=req_dict["forbid_same_species"],
                 )
         else:
-            # ソルバー未接続時の仮結果（入力行から start_pokemon に一致するものを先頭にする）
             rows = []
             with input_path.open("r", encoding="utf-8") as f:
                 for idx, line in enumerate(f, start=1):
@@ -112,24 +99,13 @@ def _run_solver_job(job_id: str, req_dict: dict[str, Any]) -> None:
                         continue
                     obj = json.loads(line)
                     name = obj.get("name") or obj.get("pokemon") or f"row_{idx}"
-                    rows.append(
-                        {
-                            "order": idx,
-                            "edge_id": idx,
-                            "name": name,
-                            "u": "?",
-                            "v": "?",
-                            "is_n_end": False,
-                        }
-                    )
-            if start_pokemon:
-                matched = [r for r in rows if r["name"] == start_pokemon]
-                others = [r for r in rows if r["name"] != start_pokemon]
-                rows = matched + others
-                for i, r in enumerate(rows, start=1):
-                    r["order"] = i
-                    r["edge_id"] = i
-
+                    rows.append({"order": idx, "edge_id": idx, "name": name, "u": "?", "v": "?", "is_n_end": False})
+            matched = [r for r in rows if r["name"] == start_pokemon]
+            others = [r for r in rows if r["name"] != start_pokemon]
+            rows = matched + others
+            for i, r in enumerate(rows, start=1):
+                r["order"] = i
+                r["edge_id"] = i
             result_data = {
                 "count": len(rows),
                 "verified": False,
@@ -145,7 +121,6 @@ def _run_solver_job(job_id: str, req_dict: dict[str, Any]) -> None:
 
         out_path = _result_path(job_id)
         out_path.write_text(json.dumps(result_data, ensure_ascii=False, indent=2), encoding="utf-8")
-
         job["status"] = "completed"
         job["finished_at"] = _now_iso()
         job["result_path"] = str(out_path)
@@ -211,10 +186,8 @@ def get_job_result(job_id: str) -> JSONResponse:
         raise HTTPException(status_code=404, detail="ジョブが見つかりません")
     if job["status"] != "completed":
         raise HTTPException(status_code=409, detail=f"ジョブ未完了です (status={job['status']})")
-
     out_path = _result_path(job_id)
     if not out_path.exists():
         raise HTTPException(status_code=404, detail="結果JSONが見つかりません")
-
     data = json.loads(out_path.read_text(encoding="utf-8"))
     return JSONResponse(content=data)
