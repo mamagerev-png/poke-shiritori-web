@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>ポケモンしりとり 探索＆結果ビューア</title>
+  <title>ポケモンしりとり 最大連鎖チェッカー</title>
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f4f7fb;
       --card: #ffffff;
-      --text: #18202c;
-      --muted: #5a677a;
-      --border: #d9e1ec;
-      --accent: #1d6fd6;
-      --accent-soft: #e8f1fc;
-      --n-end-bg: #fff1f2;
-      --n-end-border: #e11d48;
-      --n-end-text: #9f1239;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --border: #dce4ee;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --danger-bg: #fff1f2;
+      --danger-border: #e11d48;
+      --danger-text: #9f1239;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,624 +23,279 @@
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 96px;
+      padding: 20px 14px 88px;
     }
-    .wrap {
-      max-width: 960px;
-      margin: 16px auto;
-      padding: 0 12px;
-    }
+    .wrap { max-width: 560px; margin: 0 auto; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px rgba(22, 32, 42, 0.04);
     }
-    h2 {
-      margin: 0 0 10px;
-      font-size: 17px;
-    }
-    .grid-form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .field input[type="text"],
-    .field input[type="number"],
-    select,
-    .job-id-input {
-      width: 100%;
-      min-height: 44px;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 16px;
-      background: #fff;
-      color: var(--text);
-      touch-action: manipulation;
-    }
-    .checks {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .check-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-height: 44px;
-      padding: 6px 10px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #fafbfd;
-      font-size: 15px;
-      cursor: pointer;
-    }
-    .check-row input[type="checkbox"] {
-      width: 20px;
-      height: 20px;
-      flex: 0 0 auto;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .history-bar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-top: 10px;
-    }
-    .history-bar select { flex: 1 1 auto; min-width: 0; }
-    button {
-      min-height: 44px;
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .search-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 48px;
       padding: 10px 14px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 17px;
       background: #fff;
       color: var(--text);
-      cursor: pointer;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--accent); }
+    button {
+      min-height: 48px;
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
+      cursor: pointer;
       touch-action: manipulation;
     }
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
-    }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .action-row button { flex: 1 1 140px; }
-    .lookup-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      align-items: center;
-    }
-    .lookup-row .job-id-input { flex: 1 1 auto; min-width: 0; }
-    .stage {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 16px;
-      border-radius: 12px;
-      border: 2px solid var(--accent);
-      background: var(--accent-soft);
-    }
-    .stage.is-n-end {
-      border-color: var(--n-end-border);
-      background: var(--n-end-bg);
-    }
-    .stage-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .current-name {
-      font-size: 24px;
-      font-weight: 700;
-      line-height: 1.25;
-      word-break: break-word;
-    }
-    .current-edge { font-size: 14px; color: var(--muted); }
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: var(--n-end-border);
-      color: #fff;
       white-space: nowrap;
     }
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 12px;
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      min-height: 34px;
+      padding: 4px 10px;
       font-size: 13px;
-      color: var(--muted);
-      margin-top: 10px;
+      font-weight: 600;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: var(--accent);
     }
-    .errors { color: var(--n-end-text); font-size: 13px; margin-top: 8px; }
-    .list {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-      max-height: 420px;
-      overflow: auto;
-    }
-    @media (min-width: 640px) {
-      .wrap { margin: 24px auto; padding: 0 16px; }
-      .checks { flex-direction: row; flex-wrap: wrap; }
-      .list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-    }
-    @media (max-width: 600px) {
-      .history-bar, .lookup-row { flex-direction: column; align-items: stretch; }
-      .lookup-row button { width: 100%; }
-    }
-    .item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      min-height: 48px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-      cursor: pointer;
-      background: #fff;
-      touch-action: manipulation;
-    }
-    .item.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
-    .item.n-end { border-color: var(--n-end-border); background: var(--n-end-bg); color: var(--n-end-text); }
-    .item-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    .status-msg { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-
-    .dock {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(8px);
-      border-top: 1px solid var(--border);
-      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-      z-index: 20;
-    }
-    .dock-inner {
-      max-width: 960px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-      gap: 6px;
-      align-items: center;
-    }
-    .dock-inner select {
-      min-height: 44px;
-      width: auto;
-      font-size: 14px;
-      padding: 6px 8px;
-    }
-    .dock-progress {
-      grid-column: 1 / -1;
+    .status { margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 20px; }
+    .hero-result {
       text-align: center;
-      font-size: 12px;
-      color: var(--muted);
+      padding: 18px 12px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      border: 1.5px solid #bfdbfe;
     }
+    .hero-result.n-end { background: var(--danger-bg); border-color: var(--danger-border); }
+    .hero-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .hero-num { font-size: 44px; font-weight: 800; line-height: 1.1; color: var(--accent); }
+    .hero-result.n-end .hero-num { color: var(--danger-text); }
+    .hero-sub { margin-top: 6px; font-size: 14px; font-weight: 600; }
+    .chain { display: flex; flex-direction: column; gap: 8px; }
+    .chain-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      font-size: 15px;
+    }
+    .chain-item.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .chain-item.n-end { border-color: var(--danger-border); background: var(--danger-bg); color: var(--danger-text); }
+    .edge { font-size: 12px; color: var(--muted); }
+    .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <h2>探索ルール設定（POST /jobs）</h2>
-      <form id="jobForm">
-        <div class="grid-form">
-          <div class="field">
-            <label for="inputFile">入力ファイル (data/)</label>
-            <input id="inputFile" type="text" value="pokemons.jsonl" required />
-          </div>
-          <div class="field">
-            <label for="overridesFile">例外辞書 (空欄で無効)</label>
-            <input id="overridesFile" type="text" value="reading_overrides.json" />
-          </div>
-          <div class="field">
-            <label for="maxRounds">最大ラウンド数</label>
-            <input id="maxRounds" type="number" min="1" max="2000" value="100" />
-          </div>
-          <div class="field">
-            <label for="timePerRound">ラウンド制限秒数</label>
-            <input id="timePerRound" type="number" min="0.5" max="120" step="0.5" value="5" />
-          </div>
-          <div class="field">
-            <label for="workers">ワーカー数</label>
-            <input id="workers" type="number" min="1" max="32" value="4" />
-          </div>
-          <div class="field">
-            <label for="pollInterval">ポーリング間隔 (秒)</label>
-            <input id="pollInterval" type="number" min="0.5" max="30" step="0.5" value="2" />
-          </div>
-        </div>
-
-        <div class="checks">
-          <label class="check-row"><input id="expandChoonpu" type="checkbox" checked /> 長音（ー）展開</label>
-          <label class="check-row"><input id="devoiceDakuten" type="checkbox" /> 濁点・半濁点の清音化</label>
-          <label class="check-row"><input id="forbidSameSpecies" type="checkbox" /> ベース種族の重複禁止</label>
-        </div>
-
-        <div class="row action-row">
-          <button id="startBtn" type="submit" class="primary">探索開始</button>
-          <button id="cancelPollBtn" type="button" disabled>ポーリング停止</button>
-          <button id="sampleBtn" type="button">サンプルJSON</button>
-        </div>
-
-        <div class="history-bar">
-          <select id="historySelect" aria-label="過去ジョブ">
-            <option value="">-- 完了済みジョブを選択 --</option>
-          </select>
-          <button id="refreshHistoryBtn" type="button">一覧更新</button>
-        </div>
-
-        <div class="lookup-row">
-          <input id="jobId" type="text" class="job-id-input mono" placeholder="Job ID (例: a1b2c3d4e5f6)" />
-          <button id="loadBtn" type="button">結果読込</button>
-        </div>
+      <h1>ポケモンしりとり 最大チェッカー</h1>
+      <p class="sub">ポケモン名を入れるだけで、最大で何匹つなげるかを表示します。</p>
+      <form id="searchForm" class="search-row">
+        <input id="pokemonInput" type="text" placeholder="例: フシギダネ" required />
+        <button id="runBtn" type="submit" class="primary">調べる</button>
       </form>
-
-      <div id="statusMsg" class="status-msg">ルールを設定して「探索開始」を押してください。</div>
-      <div id="metaBox" class="meta"></div>
-      <div id="errorsBox" class="errors"></div>
+      <div class="quick-row">
+        <button type="button" class="chip" data-poke="フシギダネ">フシギダネ</button>
+        <button type="button" class="chip" data-poke="ピカチュウ">ピカチュウ</button>
+        <button type="button" class="chip" data-poke="リザードン">リザードン</button>
+        <button type="button" class="chip" data-poke="サンプル">サンプル表示</button>
+      </div>
+      <div id="status" class="status">ポケモン名を入力して「調べる」を押してください。</div>
     </div>
 
     <div class="card">
-      <div id="stage" class="stage">
-        <div class="stage-top">
-          <div id="currentName" class="current-name">-</div>
-          <div id="nEndBadge" class="badge" style="display:none;">ン終わり</div>
-        </div>
-        <div id="currentEdge" class="current-edge">未読み込み</div>
+      <div id="heroBox" class="hero-result">
+        <div class="hero-label">最大連鎖数</div>
+        <div id="maxCount" class="hero-num">-</div>
+        <div id="heroSub" class="hero-sub">まだ結果がありません</div>
       </div>
     </div>
 
     <div class="card">
-      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-        <strong>経路一覧</strong>
-        <label class="check-row" style="min-height: 36px; padding: 4px 10px; margin: 0;">
-          <input id="onlyNEnd" type="checkbox" /> 「ン」終わりのみ強調
-        </label>
+      <div class="controls">
+        <button id="prevBtn" type="button" disabled>前へ</button>
+        <button id="playBtn" type="button" class="primary" disabled>再生</button>
+        <button id="nextBtn" type="button" disabled>次へ</button>
       </div>
-      <div id="listBox" class="list"></div>
-    </div>
-  </div>
-
-  <div class="dock" role="region" aria-label="再生コントロール">
-    <div class="dock-inner">
-      <button id="prevBtn" type="button" disabled>前へ</button>
-      <button id="playBtn" type="button" class="primary" disabled>再生</button>
-      <button id="pauseBtn" type="button" disabled>停止</button>
-      <button id="nextBtn" type="button" disabled>次へ</button>
-      <select id="speedSelect" aria-label="再生速度">
-        <option value="1200">0.8x</option>
-        <option value="700" selected>1.0x</option>
-        <option value="350">2.0x</option>
-        <option value="150">高速</option>
-      </select>
-      <div id="progressText" class="dock-progress">0 / 0</div>
+      <div id="chainBox" class="chain"></div>
     </div>
   </div>
 
   <script>
-    let trail = [];
-    let currentIdx = -1;
-    let playTimerId = null;
-    let pollTimerId = null;
-    let pollCount = 0;
-
     const els = {
-      jobForm: document.getElementById("jobForm"),
-      inputFile: document.getElementById("inputFile"),
-      overridesFile: document.getElementById("overridesFile"),
-      maxRounds: document.getElementById("maxRounds"),
-      timePerRound: document.getElementById("timePerRound"),
-      workers: document.getElementById("workers"),
-      pollInterval: document.getElementById("pollInterval"),
-      expandChoonpu: document.getElementById("expandChoonpu"),
-      devoiceDakuten: document.getElementById("devoiceDakuten"),
-      forbidSameSpecies: document.getElementById("forbidSameSpecies"),
-      startBtn: document.getElementById("startBtn"),
-      cancelPollBtn: document.getElementById("cancelPollBtn"),
-      historySelect: document.getElementById("historySelect"),
-      refreshHistoryBtn: document.getElementById("refreshHistoryBtn"),
-      jobId: document.getElementById("jobId"),
-      loadBtn: document.getElementById("loadBtn"),
-      sampleBtn: document.getElementById("sampleBtn"),
-      statusMsg: document.getElementById("statusMsg"),
-      metaBox: document.getElementById("metaBox"),
-      errorsBox: document.getElementById("errorsBox"),
-      stage: document.getElementById("stage"),
-      currentName: document.getElementById("currentName"),
-      currentEdge: document.getElementById("currentEdge"),
-      nEndBadge: document.getElementById("nEndBadge"),
+      form: document.getElementById("searchForm"),
+      input: document.getElementById("pokemonInput"),
+      runBtn: document.getElementById("runBtn"),
+      status: document.getElementById("status"),
+      heroBox: document.getElementById("heroBox"),
+      maxCount: document.getElementById("maxCount"),
+      heroSub: document.getElementById("heroSub"),
+      chainBox: document.getElementById("chainBox"),
       prevBtn: document.getElementById("prevBtn"),
       playBtn: document.getElementById("playBtn"),
-      pauseBtn: document.getElementById("pauseBtn"),
       nextBtn: document.getElementById("nextBtn"),
-      speedSelect: document.getElementById("speedSelect"),
-      progressText: document.getElementById("progressText"),
-      listBox: document.getElementById("listBox"),
-      onlyNEnd: document.getElementById("onlyNEnd"),
     };
 
+    let trail = [];
+    let currentIdx = -1;
+    let playTimer = null;
+    let pollTimer = null;
+
     function stopPlay() {
-      if (playTimerId !== null) {
-        clearInterval(playTimerId);
-        playTimerId = null;
-      }
-      els.playBtn.disabled = trail.length === 0;
-      els.pauseBtn.disabled = true;
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      els.playBtn.textContent = "再生";
+    }
+    function stopPoll() {
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
     }
 
-    function stopPolling(setRunningUi = false) {
-      if (pollTimerId !== null) {
-        clearTimeout(pollTimerId);
-        pollTimerId = null;
-      }
-      els.cancelPollBtn.disabled = true;
-      if (!setRunningUi) els.startBtn.disabled = false;
-    }
-
-    function renderStep(idx) {
+    function renderChain(activeIdx = 0) {
+      els.chainBox.innerHTML = "";
       if (!trail.length) {
-        els.currentName.textContent = "-";
-        els.currentEdge.textContent = "データなし";
-        els.nEndBadge.style.display = "none";
-        els.progressText.textContent = "0 / 0";
-        els.prevBtn.disabled = els.nextBtn.disabled = true;
+        els.prevBtn.disabled = els.playBtn.disabled = els.nextBtn.disabled = true;
         return;
       }
-      currentIdx = Math.max(0, Math.min(idx, trail.length - 1));
-      const item = trail[currentIdx];
-      const isNEnd = Boolean(item.is_n_end || item.v === "END");
-
-      els.currentName.textContent = `${item.order ?? currentIdx + 1}. ${item.name}`;
-      els.currentEdge.textContent = `${item.u} → ${item.v} (edge_id: ${item.edge_id})`;
-      els.stage.classList.toggle("is-n-end", isNEnd);
-      els.nEndBadge.style.display = isNEnd ? "inline-block" : "none";
-      els.progressText.textContent = `${currentIdx + 1} / ${trail.length}`;
-
-      els.prevBtn.disabled = currentIdx === 0;
-      els.nextBtn.disabled = currentIdx === trail.length - 1;
-
-      const cards = els.listBox.querySelectorAll(".item");
-      cards.forEach((c, i) => {
-        c.classList.toggle("active", i === currentIdx);
-        if (i === currentIdx) c.scrollIntoView({ block: "nearest" });
-      });
-    }
-
-    function renderList() {
-      els.listBox.innerHTML = "";
-      const onlyNEnd = els.onlyNEnd.checked;
+      currentIdx = Math.max(0, Math.min(activeIdx, trail.length - 1));
       trail.forEach((item, idx) => {
         const isNEnd = Boolean(item.is_n_end || item.v === "END");
-        const div = document.createElement("div");
-        div.className = "item" + (isNEnd ? " n-end" : "") + (idx === currentIdx ? " active" : "");
-        if (onlyNEnd && !isNEnd) div.style.opacity = "0.35";
-
-        const left = document.createElement("span");
-        left.textContent = `${item.order ?? idx + 1}. ${item.name}`;
-        const right = document.createElement("span");
-        right.className = "item-sub";
-        right.textContent = `${item.u}→${item.v}${isNEnd ? " [ン終]" : ""}`;
-
-        div.append(left, right);
-        div.addEventListener("click", () => { stopPlay(); renderStep(idx); });
-        els.listBox.appendChild(div);
+        const row = document.createElement("div");
+        row.className = "chain-item" + (idx === currentIdx ? " active" : "") + (isNEnd ? " n-end" : "");
+        row.innerHTML = `
+          <span>${idx + 1}. ${item.name}</span>
+          <span class="edge">${item.u ?? ""} → ${item.v ?? ""}${isNEnd ? " [ン終]" : ""}</span>
+        `;
+        row.addEventListener("click", () => { stopPlay(); renderChain(idx); });
+        els.chainBox.appendChild(row);
       });
+      const activeEl = els.chainBox.children[currentIdx];
+      if (activeEl) activeEl.scrollIntoView({ block: "nearest" });
+      els.prevBtn.disabled = currentIdx === 0;
+      els.nextBtn.disabled = currentIdx === trail.length - 1;
+      els.playBtn.disabled = false;
     }
 
-    function applyResult(data) {
+    function applyResult(data, startName) {
       stopPlay();
       trail = Array.isArray(data.trail) ? data.trail : [];
-      const rules = data.rules || {};
-      els.metaBox.textContent =
-        `匹数: ${data.count ?? trail.length} / 検証: ${data.verified ? "OK" : "NG"} / ` +
-        `長音: ${rules.expand_choonpu ?? "-"} / 清音: ${rules.devoice_dakuten ?? "-"} / ` +
-        `種族制限: ${rules.forbid_same_species ?? "-"}`;
-
-      const errs = Array.isArray(data.errors) ? data.errors : [];
-      els.errorsBox.textContent = errs.length ? `検証エラー: ${errs.join(" / ")}` : "";
-
-      renderList();
-      renderStep(0);
-      els.playBtn.disabled = trail.length === 0;
+      const count = data.count ?? trail.length;
+      const last = trail[trail.length - 1];
+      const endedByN = Boolean(last && (last.is_n_end || last.v === "END"));
+      els.maxCount.textContent = trail.length ? `${count}匹` : "0匹";
+      els.heroBox.classList.toggle("n-end", endedByN);
+      els.heroSub.textContent = trail.length
+        ? `${startName} からスタート（${endedByN ? "「ン」で終了" : "途中で終了"}）`
+        : "つながる経路が見つかりませんでした";
+      renderChain(0);
     }
 
-    async function fetchJobResult(jobId) {
-      const res = await fetch(`/jobs/${encodeURIComponent(jobId)}/result`);
-      const body = await res.json();
-      if (!res.ok) throw new Error(`取得失敗 (${res.status}): ${body.detail || "エラー"}`);
-      return body;
+    function showSample() {
+      stopPoll();
+      els.status.textContent = "サンプル結果を表示中";
+      applyResult({
+        count: 4,
+        trail: [
+          { name: "フシギダネ", u: "フ", v: "ネ", is_n_end: false },
+          { name: "ネイティ", u: "ネ", v: "イ", is_n_end: false },
+          { name: "メガリザードンX", u: "メ", v: "ス", is_n_end: false },
+          { name: "ヒスイヌメルゴン", u: "ス", v: "END", is_n_end: true }
+        ]
+      }, "フシギダネ");
     }
 
-    async function refreshHistory(selectJobId = "") {
-      try {
-        const res = await fetch("/jobs?limit=50");
-        if (!res.ok) return;
-        const jobs = await res.json();
-        const currentVal = selectJobId || els.historySelect.value;
-        els.historySelect.innerHTML = '<option value="">-- 完了済みジョブを選択 --</option>';
-        for (const job of jobs) {
-          const opt = document.createElement("option");
-          opt.value = job.job_id;
-          const shortTime = job.created_at ? job.created_at.slice(11, 19) : "";
-          opt.textContent = `${job.job_id} [${job.status}] ${shortTime}`;
-          opt.disabled = job.status !== "completed";
-          els.historySelect.appendChild(opt);
-        }
-        if (currentVal) els.historySelect.value = currentVal;
-      } catch {
-        // 一覧取得失敗時は操作を妨げない
-      }
-    }
-
-    async function pollJob(jobId) {
-      pollCount += 1;
-      const intervalMs = Math.max(500, Number(els.pollInterval.value || 2) * 1000);
+    async function pollJob(jobId, startName) {
       try {
         const res = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
-        const statusData = await res.json();
-        if (!res.ok) throw new Error(statusData.detail || `HTTP ${res.status}`);
-
-        els.statusMsg.textContent = `Job ${jobId}: ${statusData.status}（ポーリング ${pollCount} 回目）`;
-
-        if (statusData.status === "completed") {
-          stopPolling(false);
-          await refreshHistory(jobId);
-          const resultData = await fetchJobResult(jobId);
-          els.statusMsg.textContent = `完了・読込済み: ${jobId}`;
-          applyResult(resultData);
+        const job = await res.json();
+        if (!res.ok) throw new Error(job.detail || "状態取得エラー");
+        if (job.status === "completed") {
+          const rRes = await fetch(`/jobs/${encodeURIComponent(jobId)}/result`);
+          const data = await rRes.json();
+          els.runBtn.disabled = false;
+          els.status.textContent = "計算完了";
+          applyResult(data, startName);
           return;
         }
-        if (statusData.status === "failed") {
-          stopPolling(false);
-          await refreshHistory(jobId);
-          els.statusMsg.textContent = `失敗: ${statusData.error || "不明なエラー"}`;
+        if (job.status === "failed") {
+          els.runBtn.disabled = false;
+          els.status.textContent = `失敗: ${job.error || "不明なエラー"}`;
           return;
         }
-        pollTimerId = setTimeout(() => pollJob(jobId), intervalMs);
+        els.status.textContent = `計算中... (${job.status})`;
+        pollTimer = setTimeout(() => pollJob(jobId, startName), 1500);
       } catch (err) {
-        stopPolling(false);
-        els.statusMsg.textContent = `ポーリングエラー: ${err}`;
+        els.runBtn.disabled = false;
+        els.status.textContent = String(err);
       }
     }
 
-    els.jobForm.addEventListener("submit", async (e) => {
+    els.form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      stopPolling(true);
-      els.startBtn.disabled = true;
-      els.cancelPollBtn.disabled = false;
-      pollCount = 0;
-
-      const overridesVal = els.overridesFile.value.trim();
-      const payload = {
-        input_file: els.inputFile.value.trim(),
-        overrides_file: overridesVal ? overridesVal : null,
-        max_rounds: Number(els.maxRounds.value),
-        time_per_round: Number(els.timePerRound.value),
-        workers: Number(els.workers.value),
-        expand_choonpu: els.expandChoonpu.checked,
-        devoice_dakuten: els.devoiceDakuten.checked,
-        forbid_same_species: els.forbidSameSpecies.checked,
-      };
-
-      els.statusMsg.textContent = "ジョブを投入中...";
+      const startName = els.input.value.trim();
+      if (!startName) return;
+      stopPoll();
+      stopPlay();
+      els.runBtn.disabled = true;
+      els.status.textContent = `${startName} で探索を開始中...`;
       try {
         const res = await fetch("/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ start_pokemon: startName }),
         });
         const body = await res.json();
         if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
-        els.jobId.value = body.job_id;
-        await refreshHistory(body.job_id);
-        els.statusMsg.textContent = `Job ${body.job_id}: ${body.status}（ポーリング開始）`;
-        pollTimerId = setTimeout(() => pollJob(body.job_id), 800);
+        pollTimer = setTimeout(() => pollJob(body.job_id, startName), 800);
       } catch (err) {
-        stopPolling(false);
-        els.statusMsg.textContent = `投入失敗: ${err}`;
+        els.runBtn.disabled = false;
+        els.status.textContent = `送信失敗: ${err}`;
       }
     });
 
-    els.cancelPollBtn.addEventListener("click", () => {
-      stopPolling(false);
-      els.statusMsg.textContent = "ポーリングを停止しました。";
-    });
-
-    els.refreshHistoryBtn.addEventListener("click", () => refreshHistory());
-    els.historySelect.addEventListener("change", async () => {
-      const id = els.historySelect.value;
-      if (!id) return;
-      els.jobId.value = id;
-      els.statusMsg.textContent = "読み込み中...";
-      try {
-        const body = await fetchJobResult(id);
-        els.statusMsg.textContent = `読み込み完了: ${id}`;
-        applyResult(body);
-      } catch (err) {
-        els.statusMsg.textContent = String(err);
-      }
-    });
-
-    els.loadBtn.addEventListener("click", async () => {
-      const id = els.jobId.value.trim();
-      if (!id) {
-        els.statusMsg.textContent = "Job ID を入力してください。";
-        return;
-      }
-      els.statusMsg.textContent = "読み込み中...";
-      try {
-        const body = await fetchJobResult(id);
-        els.statusMsg.textContent = `読み込み完了: ${id}`;
-        applyResult(body);
-      } catch (err) {
-        els.statusMsg.textContent = String(err);
-      }
-    });
-
-    els.sampleBtn.addEventListener("click", () => {
-      stopPolling(false);
-      els.statusMsg.textContent = "サンプルJSONを表示中";
-      applyResult({
-        count: 4,
-        verified: true,
-        errors: [],
-        rules: { expand_choonpu: true, devoice_dakuten: false, forbid_same_species: false },
-        trail: [
-          { order: 1, edge_id: 1, name: "フシギダネ", u: "フ", v: "ネ", is_n_end: false },
-          { order: 2, edge_id: 2, name: "ネイティ", u: "ネ", v: "イ", is_n_end: false },
-          { order: 3, edge_id: 3, name: "メガリザードンX", u: "メ", v: "ス", is_n_end: false },
-          { order: 4, edge_id: 4, name: "ヒスイヌメルゴン", u: "ス", v: "END", is_n_end: true }
-        ]
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const poke = btn.dataset.poke;
+        if (poke === "サンプル") { showSample(); return; }
+        els.input.value = poke;
+        els.form.requestSubmit();
       });
     });
 
-    els.prevBtn.addEventListener("click", () => { stopPlay(); renderStep(currentIdx - 1); });
-    els.nextBtn.addEventListener("click", () => { stopPlay(); renderStep(currentIdx + 1); });
-    els.pauseBtn.addEventListener("click", stopPlay);
-    els.onlyNEnd.addEventListener("change", renderList);
-
+    els.prevBtn.addEventListener("click", () => { stopPlay(); renderChain(currentIdx - 1); });
+    els.nextBtn.addEventListener("click", () => { stopPlay(); renderChain(currentIdx + 1); });
     els.playBtn.addEventListener("click", () => {
       if (!trail.length) return;
-      stopPlay();
+      if (playTimer) { stopPlay(); return; }
       if (currentIdx >= trail.length - 1) currentIdx = -1;
-      els.playBtn.disabled = true;
-      els.pauseBtn.disabled = false;
-      const intervalMs = Number(els.speedSelect.value);
-      playTimerId = setInterval(() => {
-        if (currentIdx + 1 >= trail.length) {
-          stopPlay();
-          return;
-        }
-        renderStep(currentIdx + 1);
-      }, intervalMs);
+      els.playBtn.textContent = "停止";
+      playTimer = setInterval(() => {
+        if (currentIdx + 1 >= trail.length) { stopPlay(); return; }
+        renderChain(currentIdx + 1);
+      }, 650);
     });
-
-    refreshHistory();
   </script>
 </body>
 </html>
