@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ポケモンしりとり 探索＆結果ビューア</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5a677a;
+      --border: #d9e1ec;
+      --accent: #1d6fd6;
+      --accent-soft: #e8f1fc;
+      --n-end-bg: #fff1f2;
+      --n-end-border: #e11d48;
+      --n-end-text: #9f1239;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 16px auto;
+      padding: 0 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+    }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input[type="text"],
+    .field input[type="number"],
+    select,
+    .job-id-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      background: #fff;
+      color: var(--text);
+      touch-action: manipulation;
+    }
+    .checks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fafbfd;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .history-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .history-bar select { flex: 1 1 auto; min-width: 0; }
+    button {
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .action-row button { flex: 1 1 140px; }
+    .lookup-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+    }
+    .lookup-row .job-id-input { flex: 1 1 auto; min-width: 0; }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid var(--accent);
+      background: var(--accent-soft);
+    }
+    .stage.is-n-end {
+      border-color: var(--n-end-border);
+      background: var(--n-end-bg);
+    }
+    .stage-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .current-name {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .current-edge { font-size: 14px; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--n-end-border);
+      color: #fff;
+      white-space: nowrap;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .errors { color: var(--n-end-text); font-size: 13px; margin-top: 8px; }
+    .list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      max-height: 420px;
+      overflow: auto;
+    }
+    @media (min-width: 640px) {
+      .wrap { margin: 24px auto; padding: 0 16px; }
+      .checks { flex-direction: row; flex-wrap: wrap; }
+      .list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .history-bar, .lookup-row { flex-direction: column; align-items: stretch; }
+      .lookup-row button { width: 100%; }
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      background: #fff;
+      touch-action: manipulation;
+    }
+    .item.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .item.n-end { border-color: var(--n-end-border); background: var(--n-end-bg); color: var(--n-end-text); }
+    .item-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .status-msg { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      z-index: 20;
+    }
+    .dock-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+      gap: 6px;
+      align-items: center;
+    }
+    .dock-inner select {
+      min-height: 44px;
+      width: auto;
+      font-size: 14px;
+      padding: 6px 8px;
+    }
+    .dock-progress {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2>探索ルール設定（POST /jobs）</h2>
+      <form id="jobForm">
+        <div class="grid-form">
+          <div class="field">
+            <label for="inputFile">入力ファイル (data/)</label>
+            <input id="inputFile" type="text" value="pokemons.jsonl" required />
+          </div>
+          <div class="field">
+            <label for="overridesFile">例外辞書 (空欄で無効)</label>
+            <input id="overridesFile" type="text" value="reading_overrides.json" />
+          </div>
+          <div class="field">
+            <label for="maxRounds">最大ラウンド数</label>
+            <input id="maxRounds" type="number" min="1" max="2000" value="100" />
+          </div>
+          <div class="field">
+            <label for="timePerRound">ラウンド制限秒数</label>
+            <input id="timePerRound" type="number" min="0.5" max="120" step="0.5" value="5" />
+          </div>
+          <div class="field">
+            <label for="workers">ワーカー数</label>
+            <input id="workers" type="number" min="1" max="32" value="4" />
+          </div>
+          <div class="field">
+            <label for="pollInterval">ポーリング間隔 (秒)</label>
+            <input id="pollInterval" type="number" min="0.5" max="30" step="0.5" value="2" />
+          </div>
+        </div>
+
+        <div class="checks">
+          <label class="check-row"><input id="expandChoonpu" type="checkbox" checked /> 長音（ー）展開</label>
+          <label class="check-row"><input id="devoiceDakuten" type="checkbox" /> 濁点・半濁点の清音化</label>
+          <label class="check-row"><input id="forbidSameSpecies" type="checkbox" /> ベース種族の重複禁止</label>
+        </div>
+
+        <div class="row action-row">
+          <button id="startBtn" type="submit" class="primary">探索開始</button>
+          <button id="cancelPollBtn" type="button" disabled>ポーリング停止</button>
+          <button id="sampleBtn" type="button">サンプルJSON</button>
+        </div>
+
+        <div class="history-bar">
+          <select id="historySelect" aria-label="過去ジョブ">
+            <option value="">-- 完了済みジョブを選択 --</option>
+          </select>
+          <button id="refreshHistoryBtn" type="button">一覧更新</button>
+        </div>
+
+        <div class="lookup-row">
+          <input id="jobId" type="text" class="job-id-input mono" placeholder="Job ID (例: a1b2c3d4e5f6)" />
+          <button id="loadBtn" type="button">結果読込</button>
+        </div>
+      </form>
+
+      <div id="statusMsg" class="status-msg">ルールを設定して「探索開始」を押してください。</div>
+      <div id="metaBox" class="meta"></div>
+      <div id="errorsBox" class="errors"></div>
+    </div>
+
+    <div class="card">
+      <div id="stage" class="stage">
+        <div class="stage-top">
+          <div id="currentName" class="current-name">-</div>
+          <div id="nEndBadge" class="badge" style="display:none;">ン終わり</div>
+        </div>
+        <div id="currentEdge" class="current-edge">未読み込み</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <strong>経路一覧</strong>
+        <label class="check-row" style="min-height: 36px; padding: 4px 10px; margin: 0;">
+          <input id="onlyNEnd" type="checkbox" /> 「ン」終わりのみ強調
+        </label>
+      </div>
+      <div id="listBox" class="list"></div>
+    </div>
+  </div>
+
+  <div class="dock" role="region" aria-label="再生コントロール">
+    <div class="dock-inner">
+      <button id="prevBtn" type="button" disabled>前へ</button>
+      <button id="playBtn" type="button" class="primary" disabled>再生</button>
+      <button id="pauseBtn" type="button" disabled>停止</button>
+      <button id="nextBtn" type="button" disabled>次へ</button>
+      <select id="speedSelect" aria-label="再生速度">
+        <option value="1200">0.8x</option>
+        <option value="700" selected>1.0x</option>
+        <option value="350">2.0x</option>
+        <option value="150">高速</option>
+      </select>
+      <div id="progressText" class="dock-progress">0 / 0</div>
+    </div>
+  </div>
+
+  <script>
+    let trail = [];
+    let currentIdx = -1;
+    let playTimerId = null;
+    let pollTimerId = null;
+    let pollCount = 0;
+
+    const els = {
+      jobForm: document.getElementById("jobForm"),
+      inputFile: document.getElementById("inputFile"),
+      overridesFile: document.getElementById("overridesFile"),
+      maxRounds: document.getElementById("maxRounds"),
+      timePerRound: document.getElementById("timePerRound"),
+      workers: document.getElementById("workers"),
+      pollInterval: document.getElementById("pollInterval"),
+      expandChoonpu: document.getElementById("expandChoonpu"),
+      devoiceDakuten: document.getElementById("devoiceDakuten"),
+      forbidSameSpecies: document.getElementById("forbidSameSpecies"),
+      startBtn: document.getElementById("startBtn"),
+      cancelPollBtn: document.getElementById("cancelPollBtn"),
+      historySelect: document.getElementById("historySelect"),
+      refreshHistoryBtn: document.getElementById("refreshHistoryBtn"),
+      jobId: document.getElementById("jobId"),
+      loadBtn: document.getElementById("loadBtn"),
+      sampleBtn: document.getElementById("sampleBtn"),
+      statusMsg: document.getElementById("statusMsg"),
+      metaBox: document.getElementById("metaBox"),
+      errorsBox: document.getElementById("errorsBox"),
+      stage: document.getElementById("stage"),
+      currentName: document.getElementById("currentName"),
+      currentEdge: document.getElementById("currentEdge"),
+      nEndBadge: document.getElementById("nEndBadge"),
+      prevBtn: document.getElementById("prevBtn"),
+      playBtn: document.getElementById("playBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      speedSelect: document.getElementById("speedSelect"),
+      progressText: document.getElementById("progressText"),
+      listBox: document.getElementById("listBox"),
+      onlyNEnd: document.getElementById("onlyNEnd"),
+    };
+
+    function stopPlay() {
+      if (playTimerId !== null) {
+        clearInterval(playTimerId);
+        playTimerId = null;
+      }
+      els.playBtn.disabled = trail.length === 0;
+      els.pauseBtn.disabled = true;
+    }
+
+    function stopPolling(setRunningUi = false) {
+      if (pollTimerId !== null) {
+        clearTimeout(pollTimerId);
+        pollTimerId = null;
+      }
+      els.cancelPollBtn.disabled = true;
+      if (!setRunningUi) els.startBtn.disabled = false;
+    }
+
+    function renderStep(idx) {
+      if (!trail.length) {
+        els.currentName.textContent = "-";
+        els.currentEdge.textContent = "データなし";
+        els.nEndBadge.style.display = "none";
+        els.progressText.textContent = "0 / 0";
+        els.prevBtn.disabled = els.nextBtn.disabled = true;
+        return;
+      }
+      currentIdx = Math.max(0, Math.min(idx, trail.length - 1));
+      const item = trail[currentIdx];
+      const isNEnd = Boolean(item.is_n_end || item.v === "END");
+
+      els.currentName.textContent = `${item.order ?? currentIdx + 1}. ${item.name}`;
+      els.currentEdge.textContent = `${item.u} → ${item.v} (edge_id: ${item.edge_id})`;
+      els.stage.classList.toggle("is-n-end", isNEnd);
+      els.nEndBadge.style.display = isNEnd ? "inline-block" : "none";
+      els.progressText.textContent = `${currentIdx + 1} / ${trail.length}`;
+
+      els.prevBtn.disabled = currentIdx === 0;
+      els.nextBtn.disabled = currentIdx === trail.length - 1;
+
+      const cards = els.listBox.querySelectorAll(".item");
+      cards.forEach((c, i) => {
+        c.classList.toggle("active", i === currentIdx);
+        if (i === currentIdx) c.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    function renderList() {
+      els.listBox.innerHTML = "";
+      const onlyNEnd = els.onlyNEnd.checked;
+      trail.forEach((item, idx) => {
+        const isNEnd = Boolean(item.is_n_end || item.v === "END");
+        const div = document.createElement("div");
+        div.className = "item" + (isNEnd ? " n-end" : "") + (idx === currentIdx ? " active" : "");
+        if (onlyNEnd && !isNEnd) div.style.opacity = "0.35";
+
+        const left = document.createElement("span");
+        left.textContent = `${item.order ?? idx + 1}. ${item.name}`;
+        const right = document.createElement("span");
+        right.className = "item-sub";
+        right.textContent = `${item.u}→${item.v}${isNEnd ? " [ン終]" : ""}`;
+
+        div.append(left, right);
+        div.addEventListener("click", () => { stopPlay(); renderStep(idx); });
+        els.listBox.appendChild(div);
+      });
+    }
+
+    function applyResult(data) {
+      stopPlay();
+      trail = Array.isArray(data.trail) ? data.trail : [];
+      const rules = data.rules || {};
+      els.metaBox.textContent =
+        `匹数: ${data.count ?? trail.length} / 検証: ${data.verified ? "OK" : "NG"} / ` +
+        `長音: ${rules.expand_choonpu ?? "-"} / 清音: ${rules.devoice_dakuten ?? "-"} / ` +
+        `種族制限: ${rules.forbid_same_species ?? "-"}`;
+
+      const errs = Array.isArray(data.errors) ? data.errors : [];
+      els.errorsBox.textContent = errs.length ? `検証エラー: ${errs.join(" / ")}` : "";
+
+      renderList();
+      renderStep(0);
+      els.playBtn.disabled = trail.length === 0;
+    }
+
+    async function fetchJobResult(jobId) {
+      const res = await fetch(`/jobs/${encodeURIComponent(jobId)}/result`);
+      const body = await res.json();
+      if (!res.ok) throw new Error(`取得失敗 (${res.status}): ${body.detail || "エラー"}`);
+      return body;
+    }
+
+    async function refreshHistory(selectJobId = "") {
+      try {
+        const res = await fetch("/jobs?limit=50");
+        if (!res.ok) return;
+        const jobs = await res.json();
+        const currentVal = selectJobId || els.historySelect.value;
+        els.historySelect.innerHTML = '<option value="">-- 完了済みジョブを選択 --</option>';
+        for (const job of jobs) {
+          const opt = document.createElement("option");
+          opt.value = job.job_id;
+          const shortTime = job.created_at ? job.created_at.slice(11, 19) : "";
+          opt.textContent = `${job.job_id} [${job.status}] ${shortTime}`;
+          opt.disabled = job.status !== "completed";
+          els.historySelect.appendChild(opt);
+        }
+        if (currentVal) els.historySelect.value = currentVal;
+      } catch {
+        // 一覧取得失敗時は操作を妨げない
+      }
+    }
+
+    async function pollJob(jobId) {
+      pollCount += 1;
+      const intervalMs = Math.max(500, Number(els.pollInterval.value || 2) * 1000);
+      try {
+        const res = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
+        const statusData = await res.json();
+        if (!res.ok) throw new Error(statusData.detail || `HTTP ${res.status}`);
+
+        els.statusMsg.textContent = `Job ${jobId}: ${statusData.status}（ポーリング ${pollCount} 回目）`;
+
+        if (statusData.status === "completed") {
+          stopPolling(false);
+          await refreshHistory(jobId);
+          const resultData = await fetchJobResult(jobId);
+          els.statusMsg.textContent = `完了・読込済み: ${jobId}`;
+          applyResult(resultData);
+          return;
+        }
+        if (statusData.status === "failed") {
+          stopPolling(false);
+          await refreshHistory(jobId);
+          els.statusMsg.textContent = `失敗: ${statusData.error || "不明なエラー"}`;
+          return;
+        }
+        pollTimerId = setTimeout(() => pollJob(jobId), intervalMs);
+      } catch (err) {
+        stopPolling(false);
+        els.statusMsg.textContent = `ポーリングエラー: ${err}`;
+      }
+    }
+
+    els.jobForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      stopPolling(true);
+      els.startBtn.disabled = true;
+      els.cancelPollBtn.disabled = false;
+      pollCount = 0;
+
+      const overridesVal = els.overridesFile.value.trim();
+      const payload = {
+        input_file: els.inputFile.value.trim(),
+        overrides_file: overridesVal ? overridesVal : null,
+        max_rounds: Number(els.maxRounds.value),
+        time_per_round: Number(els.timePerRound.value),
+        workers: Number(els.workers.value),
+        expand_choonpu: els.expandChoonpu.checked,
+        devoice_dakuten: els.devoiceDakuten.checked,
+        forbid_same_species: els.forbidSameSpecies.checked,
+      };
+
+      els.statusMsg.textContent = "ジョブを投入中...";
+      try {
+        const res = await fetch("/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+        els.jobId.value = body.job_id;
+        await refreshHistory(body.job_id);
+        els.statusMsg.textContent = `Job ${body.job_id}: ${body.status}（ポーリング開始）`;
+        pollTimerId = setTimeout(() => pollJob(body.job_id), 800);
+      } catch (err) {
+        stopPolling(false);
+        els.statusMsg.textContent = `投入失敗: ${err}`;
+      }
+    });
+
+    els.cancelPollBtn.addEventListener("click", () => {
+      stopPolling(false);
+      els.statusMsg.textContent = "ポーリングを停止しました。";
+    });
+
+    els.refreshHistoryBtn.addEventListener("click", () => refreshHistory());
+    els.historySelect.addEventListener("change", async () => {
+      const id = els.historySelect.value;
+      if (!id) return;
+      els.jobId.value = id;
+      els.statusMsg.textContent = "読み込み中...";
+      try {
+        const body = await fetchJobResult(id);
+        els.statusMsg.textContent = `読み込み完了: ${id}`;
+        applyResult(body);
+      } catch (err) {
+        els.statusMsg.textContent = String(err);
+      }
+    });
+
+    els.loadBtn.addEventListener("click", async () => {
+      const id = els.jobId.value.trim();
+      if (!id) {
+        els.statusMsg.textContent = "Job ID を入力してください。";
+        return;
+      }
+      els.statusMsg.textContent = "読み込み中...";
+      try {
+        const body = await fetchJobResult(id);
+        els.statusMsg.textContent = `読み込み完了: ${id}`;
+        applyResult(body);
+      } catch (err) {
+        els.statusMsg.textContent = String(err);
+      }
+    });
+
+    els.sampleBtn.addEventListener("click", () => {
+      stopPolling(false);
+      els.statusMsg.textContent = "サンプルJSONを表示中";
+      applyResult({
+        count: 4,
+        verified: true,
+        errors: [],
+        rules: { expand_choonpu: true, devoice_dakuten: false, forbid_same_species: false },
+        trail: [
+          { order: 1, edge_id: 1, name: "フシギダネ", u: "フ", v: "ネ", is_n_end: false },
+          { order: 2, edge_id: 2, name: "ネイティ", u: "ネ", v: "イ", is_n_end: false },
+          { order: 3, edge_id: 3, name: "メガリザードンX", u: "メ", v: "ス", is_n_end: false },
+          { order: 4, edge_id: 4, name: "ヒスイヌメルゴン", u: "ス", v: "END", is_n_end: true }
+        ]
+      });
+    });
+
+    els.prevBtn.addEventListener("click", () => { stopPlay(); renderStep(currentIdx - 1); });
+    els.nextBtn.addEventListener("click", () => { stopPlay(); renderStep(currentIdx + 1); });
+    els.pauseBtn.addEventListener("click", stopPlay);
+    els.onlyNEnd.addEventListener("change", renderList);
+
+    els.playBtn.addEventListener("click", () => {
+      if (!trail.length) return;
+      stopPlay();
+      if (currentIdx >= trail.length - 1) currentIdx = -1;
+      els.playBtn.disabled = true;
+      els.pauseBtn.disabled = false;
+      const intervalMs = Number(els.speedSelect.value);
+      playTimerId = setInterval(() => {
+        if (currentIdx + 1 >= trail.length) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentIdx + 1);
+      }, intervalMs);
+    });
+
+    refreshHistory();
+  </script>
+</body>
+</html>
